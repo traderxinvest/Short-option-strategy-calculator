@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>期權評估工具 | Short Put & Short Call</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1a1a2e;
+      color: #e0e0e0;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      padding: 28px 16px 80px;
+    }
+    .container { max-width: 680px; margin: 0 auto; }
+
+    .page-title { text-align: center; margin-bottom: 24px; }
+    .page-title h1 { font-size: 24px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+    .page-title p  { font-size: 13px; color: #777; }
+
+    .tab-bar {
+      display: flex;
+      background: #0f1929;
+      border-radius: 12px;
+      padding: 5px;
+      margin-bottom: 20px;
+      gap: 6px;
+    }
+    .tab-btn {
+      flex: 1; height: 44px; border: none; border-radius: 9px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      background: transparent; color: #666;
+      transition: background .2s, color .2s;
+    }
+    .tab-btn.active  { background: #1f538d; color: #fff; }
+    .tab-btn:hover:not(.active) { background: #1a2840; color: #aaa; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .card {
+      background: #16213e;
+      border-radius: 14px;
+      padding: 22px 22px 18px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; color: #aaa; margin-bottom: 16px; }
+    .divider    { height: 1px; background: #252545; margin: 14px 0; }
+
+    .field { margin-bottom: 13px; }
+    .field label { display: block; font-size: 12px; color: #888; margin-bottom: 5px; }
+    .field input {
+      width: 100%; background: #0f3460;
+      border: 1.5px solid #1e4d8c; border-radius: 8px;
+      color: #fff; font-size: 15px; height: 42px; padding: 0 14px;
+      outline: none; transition: border-color .2s;
+    }
+    .field input:focus { border-color: #4a9eff; }
+    .field input::placeholder { color: #445; font-size: 13px; }
+
+    .date-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .date-btn {
+      background: #1e2d4a; border: 1px solid #2a4a7a;
+      color: #aac4ff; border-radius: 6px;
+      padding: 4px 12px; font-size: 12px; cursor: pointer;
+    }
+    .date-btn:hover { background: #2a4a7a; }
+
+    .thresh-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .thresh-row label { font-size: 13px; color: #999; white-space: nowrap; }
+    .thresh-row input {
+      width: 68px; background: #0f3460;
+      border: 1.5px solid #1e4d8c; border-radius: 7px;
+      color: #fff; font-size: 13px; height: 34px; padding: 0 10px; outline: none;
+    }
+    .thresh-row input:focus { border-color: #4a9eff; }
+    .thresh-row .unit { font-size: 13px; color: #888; }
+    .thresh-row .hint { font-size: 11px; color: #555; }
+
+    .btn-row {
+      display: grid; grid-template-columns: 3fr 1fr 1fr;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .btn {
+      height: 46px; border: none; border-radius: 10px;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary   { background: #1f538d; color: #fff; }
+    .btn-primary:hover { background: #2562a8; }
+    .btn-secondary { background: #252535; color: #bbb; }
+    .btn-secondary:hover { background: #303045; }
+
+    .error-msg {
+      display: none; background: #3a2a0d;
+      border: 1px solid #7a4a00; border-radius: 10px;
+      padding: 12px 16px; font-size: 13px; color: #ffaa00; margin-bottom: 12px;
+    }
+
+    .verdict-banner {
+      border-radius: 12px; padding: 16px 20px;
+      margin-bottom: 14px; background: #1e1e2e; transition: background .3s;
+    }
+    .verdict-banner .v-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .verdict-banner .v-sub   { font-size: 12px; color: #888; }
+
+    .dual-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .return-card {
+      background: #1e2535; border-radius: 12px;
+      padding: 16px; text-align: center; transition: background .3s;
+    }
+    .return-card .rc-title   { font-size: 12px; color: #888; margin-bottom: 8px; }
+    .return-card .rc-value   { font-size: 28px; font-weight: 700; color: #555; margin-bottom: 6px; }
+    .return-card .rc-verdict { font-size: 12px; color: #555; margin-bottom: 4px; }
+    .return-card .rc-formula { font-size: 10px; color: #444; }
+
+    .cond-cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .cond-card {
+      background: #1e2535; border-radius: 12px;
+      padding: 14px 10px; text-align: center; transition: background .3s;
+    }
+    .cond-card .cc-icon  { font-size: 22px; margin-bottom: 6px; }
+    .cond-card .cc-title { font-size: 11px; color: #888; margin-bottom: 6px; line-height: 1.4; }
+    .cond-card .cc-val   { font-size: 13px; font-weight: 700; }
+
+    .suggest-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .suggest-table th {
+      background: #0f1929; color: #888; padding: 8px 10px;
+      text-align: center; font-weight: 600;
+    }
+    .suggest-table td {
+      padding: 8px 10px; text-align: center;
+      border-bottom: 1px solid #1e2535; color: #ccc;
+    }
+    .suggest-table tr:last-child td { border-bottom: none; }
+    .suggest-table .hl td { color: #4a9eff; font-weight: 600; }
+
+    .detail-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 0; border-bottom: 1px solid #1e2535; font-size: 13px;
+    }
+    .detail-row:last-of-type { border-bottom: none; }
+    .detail-row .dl   { color: #777; }
+    .detail-row .dv   { font-weight: 600; color: #ccc; }
+    .detail-row .bold { font-size: 14px; }
+    .detail-foot {
+      font-size: 10px; color: #444; text-align: center;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #1e2535;
+    }
+
+    .c-green  { color: #00ff88 !important; }
+    .c-orange { color: #ffaa00 !important; }
+    .c-red    { color: #ff4c6a !important; }
+    .c-gray   { color: #777    !important; }
+    .bg-green  { background: #0d3320 !important; }
+    .bg-orange { background: #3a2a0d !important; }
+    .bg-red    { background: #3a0d14 !important; }
+    .bg-dark   { background: #1e1e2e !important; }
+
+    @media (max-width: 500px) {
+      .dual-cards { grid-template-columns: 1fr; }
+      .cond-cards { grid-template-columns: 1fr; }
+      .btn-row    { grid-template-columns: 1fr 1fr; }
+      .btn-row .btn-primary { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="page-title">
+    <h1>📊 期權評估工具</h1>
+    <p>Short Put 接貨策略 &amp; Covered Call 備兌策略</p>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('put', this)">📉 Short Put</button>
+    <button class="tab-btn"        onclick="switchTab('call', this)">📈 Short Call（備兌）</button>
+  </div>
+
+  <!-- ══════════ SHORT PUT ══════════ -->
+  <div id="panel-put" class="tab-panel active">
+    <div class="card">
+      <div class="card-title">📝 交易參數</div>
+      <div class="field">
+        <label>📈 標的現價（$）</label>
+        <input id="p-spot"    type="number" step="0.01" placeholder="例：520.00"/>
+      </div>
+      <div class="field">
+        <label>行權價 Strike Price（$）（須低於現價）</label>
+        <input id="p-strike"  type="number" step="0.01" placeholder="例：500.00"/>
+      </div>
+      <div class="field">
+        <label>期權金 Premium（$ / 每股）</label>
+        <input id="p-premium" type="number" step="0.01" placeholder="例：5.00"/>
+      </div>
+      <div class="field">
+        <label>到期日</label>
+        <input id="p-expiry"  type="date"/>
+        <div class="date-btns" id="p-date-btns"></div>
+      </div>
+      <div class="field">
+        <label>保證金 Margin（$）</label>
+        <input id="p-margin"  type="number" step="0.01" placeholder="例：10000.00"/>
+      </div>
+      <div class="divider"></div>
+      <div class="card-title" style="margin-bottom:12px;">🎯 年化回報門檻</div>
+      <div class="thresh-row">
+        <label>💰 接貨成本年化門檻：</label>
+        <input id="p-thresh-cost"   type="number" value="30"/>
+        <span class="unit">%</span>
+        <span class="hint">（期權金 ÷ 接貨淨成本）</span>
+      </div>
+      <div class="thresh-row">
+        <label>🏦 保證金年化門檻：</label>
+        <input id="p-thresh-margin" type="number" value="15"/>
+        <span class="unit">%</span>
+        <span class="hint">（期權金收入 ÷ 保證金）</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary"   onclick="calcPut()">🔍 立即評估</button>
+      <button class="btn btn-secondary" onclick="fillPutExample()">💡 範例</button>
+      <button class="btn btn-secondary" onclick="clearPut()">🗑 清除</button>
+    </div>
+
+    <div class="error-msg" id="p-error"></div>
+
+    <div class="verdict-banner bg-dark" id="p-verdict">
+      <div class="v-title c-gray">👆 填寫參數後點擊「立即評估」</div>
+      <div class="v-sub"   id="p-verdict-sub"></div>
+    </div>
+
+    <div class="dual-cards">
+      <div class="return-card" id="p-cost-card">
+        <div class="rc-title">💰 接貨成本年化回報</div>
+        <div class="rc-value c-gray" id="p-cost-val">— %</div>
+        <div class="rc-verdict c-gray" id="p-cost-vd">未評估</div>
+        <div class="rc-formula">期權金 ÷ (行權價 - 期權金)</div>
+      </div>
+      <div class="return-card" id="p-margin-card">
+        <div class="rc-title">🏦 保證金年化回報</div>
+        <div class="rc-value c-gray" id="p-margin-val">— %</div>
+        <div class="rc-verdict c-gray" id="p-margin-vd">未評估</div>
+        <div class="rc-formula">期權金收入 ÷ 保證金</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="text-align:center;font-size:11px;color:#555;margin-bottom:12px;">── 計算明細 ──</div>
+      <div class="detail-row"><span class="dl">📈 標的現價</span>               <span class="dv" id="p-d-spot">—</span></div>
+      <div class="detail-row"><span class="dl">📉 價外幅度（OTM）</span>        <span class="dv" id="p-d-otm">—</span></div>
+      <div class="detail-row"><span class="dl">📅 距到期天數</span>             <span class="dv" id="p-d-days">—</span></div>
+      <div class="detail-row"><span class="dl">💰 接貨淨成本 / 股</span>        <span class="dv" id="p-d-netcost">—</span></div>
+      <div class="detail-row"><span class="dl">📦 接貨總成本（1張）</span>      <span class="dv" id="p-d-totalcost">—</span></div>
+      <div class="detail-row"><span class="dl">💵 收取期權金（1張）</span>      <span class="dv" id="p-d-premtot">—</span></div>
+      <div class="detail-row"><span class="dl">⚖️ 損益兩平股價</span>           <span class="dv" id="p-d-be">—</span></div>
+      <div class="detail-row"><span class="dl">🏦 凍結保證金</span>             <span class="dv" id="p-d-margin">—</span></div>
+      <div class="detail-row"><span class="dl">💰 接貨成本年化回報</span>       <span class="dv bold" id="p-d-costret">—</span></div>
+      <div class="detail-row"><span class="dl">🏦 保證金年化回報</span>         <span class="dv bold" id="p-d-marginret">—</span></div>
+      <div class="detail-row"><span class="dl">🎯 接貨成本達標最低期權金</span> <span class="dv" id="p-d-mincp">—</span></div>
+      <div class="detail-row"><span class="dl">🎯 保證金達標最低期權金</span>   <span class="dv" id="p-d-minmp">—</span></div>
+      <div class="detail-foot">1張合約 = 100股 ｜ 接貨淨成本 = 行權價 - 期權金 ｜ 行權價須低於標的現價</div>
+    </div>
+  </div>
+
+  <!-- ══════════ SHORT CALL ══════════ -->
+  <div id="panel-call" class="tab-panel">
+    <div class="card">
+      <div class="card-title">📝 交易參數</div>
+      <div class="field">
+        <label>📈 標的現價（$）</label>
+        <input id="c-spot"       type="number" step="0.01" placeholder="例：500.00"/>
+      </div>
+      <div class="field">
+        <label>行權價 Strike Price（$）（須高於現價）</label>
+        <input id="c-strike"     type="number" step="0.01" placeholder="例：520.00"/>
+      </div>
+      <div class="field">
+        <label>期權金 Premium（$ / 每股）</label>
+        <input id="c-premium"    type="number" step="0.01" placeholder="例：3.00"/>
+      </div>
+      <div class="field">
+        <label>到期日</label>
+        <input id="c-expiry"     type="date"/>
+        <div class="date-btns" id="c-date-btns"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="card-title" style="margin-bottom:12px;">💼 持倉資訊</div>
+      <div class="field">
+        <label>持有正股數量（股）</label>
+        <input id="c-shares"     type="number" step="1"    placeholder="例：200"/>
+      </div>
+      <div class="field">
+        <label>持倉成本 Cost Basis（$ / 每股）</label>
+        <input id="c-cost-basis" type="number" step="0.01" placeholder="例：480.00"/>
+      </div>
+      <div class="divider"></div>
+      <div class="card-title" style="margin-bottom:12px;">🎯 年化回報門檻</div>
+      <div class="thresh-row">
+        <label>📊 期權金年化回報門檻：</label>
+        <input id="c-thresh-prem" type="number" value="15"/>
+        <span class="unit">%</span>
+        <span class="hint">（期權金 ÷ 持倉成本年化）</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary"   onclick="calcCall()">🔍 立即評估</button>
+      <button class="btn btn-secondary" onclick="fillCallExample()">💡 範例</button>
+      <button class="btn btn-secondary" onclick="clearCall()">🗑 清除</button>
+    </div>
+
+    <div class="error-msg" id="c-error"></div>
+
+    <div class="verdict-banner bg-dark" id="c-verdict">
+      <div class="v-title c-gray">👆 填寫參數後點擊「立即評估」</div>
+      <div class="v-sub"   id="c-verdict-sub"></div>
+    </div>
+
+    <div class="cond-cards">
+      <div class="cond-card" id="c-cond1-card">
+        <div class="cc-icon">🏷️</div>
+        <div class="cc-title">行權價<br/>高於成本價</div>
+        <div class="cc-val c-gray" id="c-cond1-val">未評估</div>
+      </div>
+      <div class="cond-card" id="c-cond2-card">
+        <div class="cc-icon">💰</div>
+        <div class="cc-title">被行權時<br/>損益為正</div>
+        <div class="cc-val c-gray" id="c-cond2-val">未評估</div>
+      </div>
+      <div class="cond-card" id="c-cond3-card">
+        <div class="cc-icon">📊</div>
+        <div class="cc-title">期權金年化<br/>達標</div>
+        <div class="cc-val c-gray" id="c-cond3-val">未評估</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="text-align:center;font-size:11px;color:#555;margin-bottom:12px;">── 計算明細 ──</div>
+      <div class="detail-row"><span class="dl">📈 標的現價</span>               <span class="dv" id="c-d-spot">—</span></div>
+      <div class="detail-row"><span class="dl">🎯 行權價</span>                 <span class="dv" id="c-d-strike">—</span></div>
+      <div class="detail-row"><span class="dl">📉 價外幅度（OTM）</span>        <span class="dv" id="c-d-otm">—</span></div>
+      <div class="detail-row"><span class="dl">📅 距到期天數</span>             <span class="dv" id="c-d-days">—</span></div>
+      <div class="detail-row"><span class="dl">📋 可賣合約數</span>             <span class="dv" id="c-d-contracts">—</span></div>
+      <div class="detail-row"><span class="dl">💵 總收取期權金</span>           <span class="dv c-green" id="c-d-premtot">—</span></div>
+      <div class="detail-row"><span class="dl">💼 持倉成本 / 股</span>          <span class="dv" id="c-d-costbasis">—</span></div>
+      <div class="detail-row"><span class="dl">⚖️ 被行權損益 / 股</span>        <span class="dv bold" id="c-d-pnl-share">—</span></div>
+      <div class="detail-row"><span class="dl">💰 被行權總損益</span>           <span class="dv bold" id="c-d-pnl-total">—</span></div>
+      <div class="detail-row"><span class="dl">📊 期權金年化回報</span>         <span class="dv bold" id="c-d-prem-annual">—</span></div>
+      <div class="detail-row"><span class="dl">🎯 本期達標最低期權金</span>     <span class="dv" id="c-d-min-prem">—</span></div>
+      <div class="detail-foot">1張合約 = 100股 ｜ 被行權損益 = 行權價 - 成本 + 期權金 ｜ 行權價須高於現價</div>
+    </div>
+
+    <div class="card" id="c-suggest-card" style="display:none;">
+      <div class="card-title">
+        📐 推薦最低期權金（年化目標 <span id="c-suggest-rate">15</span>%）
+      </div>
+      <p style="font-size:12px;color:#666;margin-bottom:12px;">
+        持倉成本：<span id="c-suggest-basis" style="color:#4a9eff;">—</span>，
+        不同到期時間下至少應收取的期權金：
+      </p>
+      <table class="suggest-table">
+        <thead>
+          <tr>
+            <th>時間間隔</th>
+            <th>最低期權金 / 股</th>
+            <th>1張最低收入</th>
+            <th>年化目標</th>
+          </tr>
+        </thead>
+        <tbody id="c-suggest-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ── Tab ── */
+function switchTab(tab, btn) {
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("panel-" + tab).classList.add("active");
+  btn.classList.add("active");
+}
+
+/* ── 日期快選 ── */
+function buildDateBtns(inputId, containerId) {
+  const box = document.getElementById(containerId);
+  [7,14,21,30,45,60].forEach(d => {
+    const btn = document.createElement("button");
+    btn.className   = "date-btn";
+    btn.textContent = d + "天";
+    btn.type        = "button";
+    btn.onclick     = () => {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + d);
+      document.getElementById(inputId).value = dt.toISOString().slice(0,10);
+    };
+    box.appendChild(btn);
+  });
+}
+
+/* ── 工具 ── */
+const OTM_CLS    = { green:"c-green", orange:"c-orange", red:"c-red" };
+const PASS_CLS   = p => p ? "c-green" : "c-red";
+const VERDICT_BG = { green:"bg-green", orange:"bg-orange", red:"bg-red" };
+const VT_CLS     = { green:"v-title c-green", orange:"v-title c-orange", red:"v-title c-red" };
+
+function $(id) { return document.getElementById(id); }
+
+function setEl(id, text, cls) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = text;
+  if (cls !== undefined) el.className = cls;
+}
+
+function showErr(id, msg) {
+  const el = $(id);
+  el.textContent   = msg;
+  el.style.display = "block";
+}
+function hideErr(id) { $(id).style.display = "none"; }
+
+function setVerdict(bannerId, subId, color, title, sub) {
+  const b = $(bannerId);
+  b.className = "verdict-banner " + VERDICT_BG[color];
+  b.querySelector(".v-title").className   = VT_CLS[color];
+  b.querySelector(".v-title").textContent = title;
+  setEl(subId, sub);
+}
+
+/* ══════════ SHORT PUT ══════════ */
+function fillPutExample() {
+  clearPut();
+  $("p-spot").value          = "520";
+  $("p-strike").value        = "500";
+  $("p-premium").value       = "5.00";
+  $("p-margin").value        = "10000";
+  $("p-thresh-cost").value   = "30";
+  $("p-thresh-margin").value = "15";
+  const dt = new Date(); dt.setDate(dt.getDate()+30);
+  $("p-expiry").value = dt.toISOString().slice(0,10);
+}
+
+function clearPut() {
+  ["p-spot","p-strike","p-premium","p-expiry","p-margin"].forEach(id => $(id).value = "");
+  hideErr("p-error");
+  resetPut();
+}
+
+function resetPut() {
+  setVerdict("p-verdict","p-verdict-sub","green","👆 填寫參數後點擊「立即評估」","");
+  $("p-verdict").className = "verdict-banner bg-dark";
+  $("p-verdict").querySelector(".v-title").className   = "v-title c-gray";
+  $("p-verdict").querySelector(".v-title").textContent = "👆 填寫參數後點擊「立即評估」";
+
+  $("p-cost-card").style.background   = "";
+  $("p-margin-card").style.background = "";
+  setEl("p-cost-val",   "— %",   "rc-value c-gray");
+  setEl("p-margin-val", "— %",   "rc-value c-gray");
+  setEl("p-cost-vd",    "未評估","rc-verdict c-gray");
+  setEl("p-margin-vd",  "未評估","rc-verdict c-gray");
+  ["p-d-spot","p-d-otm","p-d-days","p-d-netcost","p-d-totalcost",
+   "p-d-premtot","p-d-be","p-d-margin","p-d-costret","p-d-marginret",
+   "p-d-mincp","p-d-minmp"].forEach(id => setEl(id,"—","dv"));
+}
+
+async function calcPut() {
+  hideErr("p-error");
+  const payload = {
+    spot:          $("p-spot").value,
+    strike:        $("p-strike").value,
+    premium:       $("p-premium").value,
+    expiry:        $("p-expiry").value,
+    margin:        $("p-margin").value,
+    thresh_cost:   $("p-thresh-cost").value,
+    thresh_margin: $("p-thresh-margin").value,
+  };
+  let res;
+  try {
+    const r = await fetch("/calc_put",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    res = await r.json();
+  } catch(e) { showErr("p-error","❌ 網絡錯誤"); return; }
+  if (res.error) { showErr("p-error", res.error); return; }
+
+  setEl("p-d-spot",      res.spot,                       "dv");
+  setEl("p-d-otm",       res.otm_pct,                    "dv " + OTM_CLS[res.otm_color]);
+  setEl("p-d-days",      res.days,                       "dv");
+  setEl("p-d-netcost",   res.net_cost,                   "dv");
+  setEl("p-d-totalcost", res.total_cost,                 "dv");
+  setEl("p-d-premtot",   res.premium_total,              "dv");
+  setEl("p-d-be",        res.breakeven,                  "dv");
+  setEl("p-d-margin",    res.margin_show,                "dv");
+  setEl("p-d-costret",   res.cost_annual_pct   + "%",    "dv bold " + PASS_CLS(res.cost_pass));
+  setEl("p-d-marginret", res.margin_annual_pct + "%",    "dv bold " + PASS_CLS(res.margin_pass));
+  setEl("p-d-mincp",     res.min_prem_cost,              "dv c-gray");
+  setEl("p-d-minmp",     res.min_prem_margin,            "dv c-gray");
+
+  $("p-cost-card").style.background   = res.cost_pass   ? "#0d3320" : "#3a0d14";
+  $("p-margin-card").style.background = res.margin_pass ? "#0d3320" : "#3a0d14";
+  setEl("p-cost-val",   res.cost_annual_pct   + "%", "rc-value " + PASS_CLS(res.cost_pass));
+  setEl("p-margin-val", res.margin_annual_pct + "%", "rc-value " + PASS_CLS(res.margin_pass));
+  setEl("p-cost-vd",
+    res.cost_pass ? `✅ 達標（門檻 ${res.thresh_cost_pct}%）`:`❌ 未達標（門檻 ${res.thresh_cost_pct}%）`,
+    "rc-verdict " + PASS_CLS(res.cost_pass));
+  setEl("p-margin-vd",
+    res.margin_pass ? `✅ 達標（門檻 ${res.thresh_margin_pct}%）`:`❌ 未達標（門檻 ${res.thresh_margin_pct}%）`,
+    "rc-verdict " + PASS_CLS(res.margin_pass));
+
+  setVerdict("p-verdict","p-verdict-sub", res.verdict_color, res.verdict,
+    `接貨成本回報 ${res.cost_annual_pct}% ${res.cost_pass?"✅":"❌"}  |  ` +
+    `保證金回報 ${res.margin_annual_pct}% ${res.margin_pass?"✅":"❌"}  |  ` +
+    `價外 ${res.otm_pct}`);
+}
+
+/* ══════════ SHORT CALL ══════════ */
+function fillCallExample() {
+  clearCall();
+  $("c-spot").value        = "500";
+  $("c-strike").value      = "520";
+  $("c-premium").value     = "3.00";
+  $("c-shares").value      = "200";
+  $("c-cost-basis").value  = "480";
+  $("c-thresh-prem").value = "15";
+  const dt = new Date(); dt.setDate(dt.getDate()+30);
+  $("c-expiry").value = dt.toISOString().slice(0,10);
+}
+
+function clearCall() {
+  ["c-spot","c-strike","c-premium","c-expiry","c-shares","c-cost-basis"].forEach(id => $(id).value = "");
+  hideErr("c-error");
+  resetCall();
+}
+
+function resetCall() {
+  $("c-verdict").className = "verdict-banner bg-dark";
+  $("c-verdict").querySelector(".v-title").className   = "v-title c-gray";
+  $("c-verdict").querySelector(".v-title").textContent = "👆 填寫參數後點擊「立即評估」";
+  setEl("c-verdict-sub","");
+
+  ["c-cond1-card","c-cond2-card","c-cond3-card"].forEach(id => {
+    $(id).style.background = "";
+  });
+  ["c-cond1-val","c-cond2-val","c-cond3-val"].forEach(id => setEl(id,"未評估","cc-val c-gray"));
+  ["c-d-spot","c-d-strike","c-d-otm","c-d-days","c-d-contracts",
+   "c-d-premtot","c-d-costbasis","c-d-pnl-share","c-d-pnl-total",
+   "c-d-prem-annual","c-d-min-prem"].forEach(id => setEl(id,"—","dv"));
+  $("c-suggest-card").style.display = "none";
+}
+
+async function calcCall() {
+  hideErr("c-error");
+  const payload = {
+    spot:        $("c-spot").value,
+    strike:      $("c-strike").value,
+    premium:     $("c-premium").value,
+    expiry:      $("c-expiry").value,
+    shares:      $("c-shares").value,
+    cost_basis:  $("c-cost-basis").value,
+    thresh_prem: $("c-thresh-prem").value,
+  };
+  let res;
+  try {
+    const r = await fetch("/calc_call",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    res = await r.json();
+  } catch(e) { showErr("c-error","❌ 網絡錯誤"); return; }
+  if (res.error) { showErr("c-error", res.error); return; }
+
+  const pnlCls = res.pnl_color === "green" ? "c-green" : "c-red";
+
+  setEl("c-d-spot",       res.spot,                             "dv");
+  setEl("c-d-strike",     res.strike,                           "dv");
+  setEl("c-d-otm",        res.otm_pct,                          "dv " + OTM_CLS[res.otm_color]);
+  setEl("c-d-days",       res.days,                             "dv");
+  setEl("c-d-contracts",  res.contracts,                        "dv");
+  setEl("c-d-premtot",    res.premium_total,                    "dv c-green");
+  setEl("c-d-costbasis",  res.cost_basis_show,                  "dv");
+  setEl("c-d-pnl-share",  res.pnl_per_share,                    "dv bold " + pnlCls);
+  setEl("c-d-pnl-total",  res.pnl_total,                        "dv bold " + pnlCls);
+  setEl("c-d-prem-annual",res.prem_annual_pct + "%",            "dv bold " + PASS_CLS(res.cond3));
+  setEl("c-d-min-prem",   res.min_prem_for_days,                "dv c-gray");
+
+  const condCfg = [
+    { card:"c-cond1-card", val:"c-cond1-val", pass:res.cond1,
+      ok:`✅ $${parseFloat(res.strike.replace("$",""))} > 成本`, fail:"❌ 行權價低於成本" },
+    { card:"c-cond2-card", val:"c-cond2-val", pass:res.cond2,
+      ok:`✅ ${res.pnl_per_share}`, fail:`❌ ${res.pnl_per_share}` },
+    { card:"c-cond3-card", val:"c-cond3-val", pass:res.cond3,
+      ok:`✅ ${res.prem_annual_pct}%`, fail:`❌ ${res.prem_annual_pct}%` },
+  ];
+  condCfg.forEach(c => {
+    $(c.card).style.background = c.pass ? "#0d3320" : "#3a0d14";
+    setEl(c.val, c.pass ? c.ok : c.fail, "cc-val " + PASS_CLS(c.pass));
+  });
+
+  setVerdict("c-verdict","c-verdict-sub", res.verdict_color, res.verdict,
+    `條件① ${res.cond1?"✅":"❌"}  |  條件② ${res.cond2?"✅":"❌"}  |  ` +
+    `條件③ ${res.cond3?"✅":"❌"}  |  年化 ${res.prem_annual_pct}%  |  價外 ${res.otm_pct}`);
+
+  /* 推薦期權金表 */
+  $("c-suggest-rate").textContent  = res.thresh_prem_pct_raw;
+  $("c-suggest-basis").textContent = res.cost_basis_show;
+  const tbody = $("c-suggest-tbody");
+  tbody.innerHTML = "";
+  res.suggestions.forEach(s => {
+    const isMatch = s.days === parseInt($("c-expiry").value
+      ? Math.round((new Date($("c-expiry").value) - new Date()) / 86400000) : 0);
+    const tr = document.createElement("tr");
+    tr.className = isMatch ? "hl" : "";
+    tr.innerHTML = `
+      <td>${s.days} 天</td>
+      <td>$${s.min_prem.toFixed(2)}</td>
+      <td>$${s.min_total.toFixed(2)}</td>
+      <td>${res.thresh_prem_pct_raw}%</td>
+    `;
+    tbody.appendChild(tr);
+  });
+  $("c-suggest-card").style.display = "block";
+}
+
+/* ── Enter 鍵 ── */
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  if ($("panel-put").classList.contains("active"))  calcPut();
+  else calcCall();
+});
+
+/* ── 初始化 ── */
+buildDateBtns("p-expiry", "p-date-btns");
+buildDateBtns("c-expiry", "c-date-btns");
+</script>
+</body>
+</html>
